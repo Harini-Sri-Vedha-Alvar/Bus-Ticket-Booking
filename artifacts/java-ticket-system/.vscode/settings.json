@@ -1,0 +1,15 @@
+{
+    "java.project.sourcePaths": ["src/main/java"],
+    "java.project.referencedLibraries": [
+        "target/dependency/*.jar"
+    ],
+    "java.compile.nullAnalysis.mode": "automatic",
+    "java.configuration.runtimes": [
+        {
+            "name": "JavaSE-17",
+            "default": true
+        }
+    ],
+    "editor.formatOnSave": true,
+    "terminal.integrated.defaultProfile.windows": "Command Prompt"
+}

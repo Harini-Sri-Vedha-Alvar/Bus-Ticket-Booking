@@ -1,0 +1,25 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "java",
+            "name": "Run Bus Ticket System",
+            "request": "launch",
+            "mainClass": "com.ticketsystem.Main",
+            "projectName": "bus-ticket-system",
+            "console": "integratedTerminal",
+            "args": [],
+            "vmArgs": "-Dfile.encoding=UTF-8"
+        },
+        {
+            "type": "java",
+            "name": "Run from JAR (after mvn package)",
+            "request": "launch",
+            "mainClass": "com.ticketsystem.Main",
+            "classPaths": [
+                "${workspaceFolder}/target/bus-ticket-system-1.0.0.jar"
+            ],
+            "console": "integratedTerminal"
+        }
+    ]
+}

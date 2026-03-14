@@ -1,52 +1,40 @@
 package com.ticketsystem.model;
 
-import java.io.Serializable;
-import java.util.List;
 import java.util.ArrayList;
+import java.util.List;
 
-public class Route implements Serializable {
-    private static final long serialVersionUID = 1L;
-
-    private String routeId;
-    private String source;
-    private String destination;
-    private String busId;
-    private String departureTime;
-    private String arrivalTime;
+public class Route {
+    private String routeId, source, destination, busId, departureTime, arrivalTime;
     private double basePrice;
-    private List<String> stopIds; // ordered list of stop IDs
+    private List<String> stopIds = new ArrayList<>();
 
     public Route(String routeId, String source, String destination, String busId,
                  String departureTime, String arrivalTime, double basePrice) {
-        this.routeId = routeId;
-        this.source = source;
-        this.destination = destination;
-        this.busId = busId;
-        this.departureTime = departureTime;
-        this.arrivalTime = arrivalTime;
-        this.basePrice = basePrice;
-        this.stopIds = new ArrayList<>();
+        this.routeId = routeId; this.source = source; this.destination = destination;
+        this.busId = busId; this.departureTime = departureTime;
+        this.arrivalTime = arrivalTime; this.basePrice = basePrice;
     }
 
-    public String getRouteId() { return routeId; }
-    public String getSource() { return source; }
-    public void setSource(String source) { this.source = source; }
-    public String getDestination() { return destination; }
-    public void setDestination(String destination) { this.destination = destination; }
-    public String getBusId() { return busId; }
-    public void setBusId(String busId) { this.busId = busId; }
-    public String getDepartureTime() { return departureTime; }
-    public void setDepartureTime(String departureTime) { this.departureTime = departureTime; }
-    public String getArrivalTime() { return arrivalTime; }
-    public void setArrivalTime(String arrivalTime) { this.arrivalTime = arrivalTime; }
-    public double getBasePrice() { return basePrice; }
-    public void setBasePrice(double basePrice) { this.basePrice = basePrice; }
-    public List<String> getStopIds() { return stopIds; }
-    public void addStop(String stopId) { this.stopIds.add(stopId); }
+    public String getRouteId()              { return routeId; }
+    public String getSource()               { return source; }
+    public void setSource(String v)         { source = v; }
+    public String getDestination()          { return destination; }
+    public void setDestination(String v)    { destination = v; }
+    public String getBusId()               { return busId; }
+    public void setBusId(String v)         { busId = v; }
+    public String getDepartureTime()        { return departureTime; }
+    public void setDepartureTime(String v)  { departureTime = v; }
+    public String getArrivalTime()          { return arrivalTime; }
+    public void setArrivalTime(String v)    { arrivalTime = v; }
+    public double getBasePrice()            { return basePrice; }
+    public void setBasePrice(double v)      { basePrice = v; }
+    public List<String> getStopIds()        { return stopIds; }
+    public void setStopIds(List<String> v)  { stopIds = v; }
+    public void addStop(String stopId)      { stopIds.add(stopId); }
 
     @Override
     public String toString() {
-        return String.format("Route[id=%s, %s -> %s, bus=%s, dep=%s, arr=%s, price=%.2f]",
+        return String.format("[%s] %s -> %s | Bus: %s | Dep: %s | Arr: %s | Rs.%.0f",
                 routeId, source, destination, busId, departureTime, arrivalTime, basePrice);
     }
 }
