@@ -16,107 +16,74 @@ public class ConsoleUtils {
     private static final Scanner scanner = new Scanner(System.in);
 
     public static void printHeader(String title) {
-        int width = 60;
-        String line = "=".repeat(width);
-        System.out.println(CYAN + BOLD + line + RESET);
-        int padding = (width - title.length()) / 2;
+        int width = 62;
+        System.out.println(CYAN + BOLD + "=".repeat(width) + RESET);
+        int padding = Math.max(0, (width - title.length()) / 2);
         System.out.println(CYAN + BOLD + " ".repeat(padding) + title + RESET);
-        System.out.println(CYAN + BOLD + line + RESET);
+        System.out.println(CYAN + BOLD + "=".repeat(width) + RESET);
     }
 
     public static void printSection(String title) {
         System.out.println(YELLOW + BOLD + "\n--- " + title + " ---" + RESET);
     }
 
-    public static void printSuccess(String message) {
-        System.out.println(GREEN + "[SUCCESS] " + message + RESET);
-    }
-
-    public static void printError(String message) {
-        System.out.println(RED + "[ERROR] " + message + RESET);
-    }
-
-    public static void printInfo(String message) {
-        System.out.println(BLUE + "[INFO] " + message + RESET);
-    }
-
-    public static void printWarning(String message) {
-        System.out.println(YELLOW + "[WARNING] " + message + RESET);
-    }
+    public static void printSuccess(String msg) { System.out.println(GREEN  + "[SUCCESS] " + msg + RESET); }
+    public static void printError(String msg)   { System.out.println(RED    + "[ERROR]   " + msg + RESET); }
+    public static void printInfo(String msg)    { System.out.println(BLUE   + "[INFO]    " + msg + RESET); }
+    public static void printWarning(String msg) { System.out.println(YELLOW + "[WARNING] " + msg + RESET); }
 
     public static void printDivider() {
-        System.out.println(CYAN + "-".repeat(60) + RESET);
+        System.out.println(CYAN + "-".repeat(62) + RESET);
     }
 
-    public static void printMenuItem(int number, String label) {
-        System.out.printf(WHITE + "  [%d] %s%n" + RESET, number, label);
-    }
-
-    public static void printMenuItemStr(String key, String label) {
-        System.out.printf(WHITE + "  [%s] %s%n" + RESET, key, label);
+    public static void printMenuItem(int n, String label) {
+        System.out.printf(WHITE + "  [%d] %s%n" + RESET, n, label);
     }
 
     public static String prompt(String label) {
-        System.out.print(BOLD + label + ": " + RESET);
+        System.out.print(BOLD + "  " + label + ": " + RESET);
         return scanner.nextLine().trim();
     }
 
     public static String promptPassword(String label) {
-        System.out.print(BOLD + label + ": " + RESET);
+        System.out.print(BOLD + "  " + label + ": " + RESET);
         if (System.console() != null) {
             char[] pw = System.console().readPassword();
-            return new String(pw);
+            return pw == null ? "" : new String(pw);
         }
         return scanner.nextLine().trim();
     }
 
     public static int promptInt(String label) {
         while (true) {
-            System.out.print(BOLD + label + ": " + RESET);
-            String input = scanner.nextLine().trim();
-            try {
-                return Integer.parseInt(input);
-            } catch (NumberFormatException e) {
-                printError("Please enter a valid number.");
-            }
+            System.out.print(BOLD + "  " + label + ": " + RESET);
+            try { return Integer.parseInt(scanner.nextLine().trim()); }
+            catch (NumberFormatException e) { printError("Enter a valid integer."); }
         }
     }
 
     public static double promptDouble(String label) {
         while (true) {
-            System.out.print(BOLD + label + ": " + RESET);
-            String input = scanner.nextLine().trim();
-            try {
-                return Double.parseDouble(input);
-            } catch (NumberFormatException e) {
-                printError("Please enter a valid number.");
-            }
+            System.out.print(BOLD + "  " + label + ": " + RESET);
+            try { return Double.parseDouble(scanner.nextLine().trim()); }
+            catch (NumberFormatException e) { printError("Enter a valid number."); }
         }
     }
 
     public static boolean confirm(String message) {
-        System.out.print(YELLOW + message + " (y/n): " + RESET);
+        System.out.print(YELLOW + "  " + message + " (y/n): " + RESET);
         String input = scanner.nextLine().trim().toLowerCase();
         return input.equals("y") || input.equals("yes");
     }
 
     public static void pause() {
-        System.out.print(BOLD + "\nPress Enter to continue..." + RESET);
+        System.out.print(BOLD + "\n  Press Enter to continue..." + RESET);
         scanner.nextLine();
     }
 
-    public static void clearScreen() {
-        System.out.print("\033[H\033[2J");
-        System.out.flush();
-    }
-
     public static void printReceipt(String content) {
-        System.out.println(CYAN + "=".repeat(60) + RESET);
+        System.out.println(CYAN + "=".repeat(62) + RESET);
         System.out.println(content);
-        System.out.println(CYAN + "=".repeat(60) + RESET);
-    }
-
-    public static Scanner getScanner() {
-        return scanner;
+        System.out.println(CYAN + "=".repeat(62) + RESET);
     }
 }

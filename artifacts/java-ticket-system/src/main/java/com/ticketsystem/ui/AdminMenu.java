@@ -1,11 +1,9 @@
 package com.ticketsystem.ui;
 
-import com.ticketsystem.data.DataStore;
+import com.ticketsystem.db.DatabaseManager;
 import com.ticketsystem.model.*;
 import com.ticketsystem.service.*;
-import com.ticketsystem.util.ConsoleUtils;
 
-import java.util.Collection;
 import java.util.List;
 
 import static com.ticketsystem.util.ConsoleUtils.*;
@@ -17,31 +15,29 @@ public class AdminMenu {
     private final UserService userService;
     private final User admin;
 
-    public AdminMenu(DataStore dataStore, User admin) {
-        this.busService = new BusService(dataStore);
-        this.foodService = new FoodService(dataStore);
-        this.bookingService = new BookingService(dataStore);
-        this.userService = new UserService(dataStore);
+    public AdminMenu(DatabaseManager db, User admin) {
+        this.busService = new BusService(db);
+        this.foodService = new FoodService(db);
+        this.bookingService = new BookingService(db);
+        this.userService = new UserService(db);
         this.admin = admin;
     }
 
     public void show() {
         while (true) {
             printHeader("ADMIN DASHBOARD");
-            System.out.println(GREEN + "  Welcome, " + admin.getName() + RESET);
+            System.out.println(GREEN + "  Logged in as: " + admin.getName() + " [ADMIN]" + RESET);
             printDivider();
             printMenuItem(1, "Manage Buses");
             printMenuItem(2, "Manage Routes");
-            printMenuItem(3, "Manage Stops");
-            printMenuItem(4, "Manage Food Vendors & Menu");
+            printMenuItem(3, "Manage Bus Stops");
+            printMenuItem(4, "Manage Food Vendors & Menus");
             printMenuItem(5, "View All Bookings");
             printMenuItem(6, "View All Users");
             printMenuItem(7, "Revenue Report");
             printMenuItem(0, "Logout");
             printDivider();
-
-            String choice = prompt("Select option");
-            switch (choice) {
+            switch (prompt("Select option")) {
                 case "1" -> manageBuses();
                 case "2" -> manageRoutes();
                 case "3" -> manageStops();
@@ -50,23 +46,22 @@ public class AdminMenu {
                 case "6" -> viewAllUsers();
                 case "7" -> revenueReport();
                 case "0" -> { printInfo("Logging out..."); return; }
-                default -> printError("Invalid option.");
+                default  -> printError("Invalid option.");
             }
         }
     }
 
-    // ===================== BUS MANAGEMENT =====================
+    // ===================== BUSES =====================
     private void manageBuses() {
         while (true) {
             printHeader("BUS MANAGEMENT");
             printMenuItem(1, "View All Buses");
             printMenuItem(2, "Add New Bus");
-            printMenuItem(3, "Update Bus");
+            printMenuItem(3, "Update Bus Details");
             printMenuItem(4, "Toggle Bus Status (Active/Inactive)");
             printMenuItem(5, "Remove Bus");
             printMenuItem(0, "Back");
             printDivider();
-
             switch (prompt("Select option")) {
                 case "1" -> listBuses();
                 case "2" -> addBus();
@@ -74,20 +69,20 @@ public class AdminMenu {
                 case "4" -> toggleBusStatus();
                 case "5" -> removeBus();
                 case "0" -> { return; }
-                default -> printError("Invalid option.");
+                default  -> printError("Invalid option.");
             }
         }
     }
 
     private void listBuses() {
         printSection("ALL BUSES");
-        Collection<Bus> buses = busService.getAllBuses();
+        List<Bus> buses = busService.getAllBuses();
         if (buses.isEmpty()) { printWarning("No buses found."); pause(); return; }
-        System.out.printf("  %-6s %-15s %-25s %-12s %-8s %-8s %-8s%n",
+        System.out.printf("  %-6s %-14s %-24s %-14s %5s %5s  %-8s%n",
                 "ID", "Bus No.", "Name", "Type", "Total", "Avail", "Status");
         printDivider();
         for (Bus b : buses) {
-            System.out.printf("  %-6s %-15s %-25s %-12s %-8d %-8d %-8s%n",
+            System.out.printf("  %-6s %-14s %-24s %-14s %5d %5d  %-8s%n",
                     b.getBusId(), b.getBusNumber(), b.getBusName(), b.getType(),
                     b.getTotalSeats(), b.getAvailableSeats(), b.getStatus());
         }
@@ -96,38 +91,38 @@ public class AdminMenu {
 
     private void addBus() {
         printSection("ADD NEW BUS");
-        String busNo = prompt("Bus Number");
+        String busNo = prompt("Bus Number (e.g. TN01AB1234)");
         String busName = prompt("Bus Name");
         System.out.println("  Types: AC / NON-AC / SLEEPER / SEMI-SLEEPER");
-        String type = prompt("Bus Type");
+        String type = prompt("Bus Type").toUpperCase();
         int seats = promptInt("Total Seats");
-        Bus bus = busService.addBus(busNo, busName, type.toUpperCase(), seats);
+        Bus bus = busService.addBus(busNo, busName, type, seats);
         printSuccess("Bus added: " + bus.getBusId() + " - " + bus.getBusName());
         pause();
     }
 
     private void updateBus() {
-        printSection("UPDATE BUS");
         listBuses();
         String busId = prompt("Enter Bus ID to update");
         Bus bus = busService.getBusById(busId);
         if (bus == null) { printError("Bus not found."); pause(); return; }
-        System.out.println(BLUE + "Current: " + bus + RESET);
-        System.out.println("(Press Enter to keep current value)");
-        String busNo = prompt("New Bus Number [" + bus.getBusNumber() + "]");
-        String busName = prompt("New Bus Name [" + bus.getBusName() + "]");
-        String type = prompt("New Type [" + bus.getType() + "]");
+        System.out.println(BLUE + "  Current: " + bus + RESET);
+        System.out.println("  (Leave blank to keep current value)");
+        String busNo   = prompt("New Bus Number  [" + bus.getBusNumber() + "]");
+        String busName = prompt("New Bus Name    [" + bus.getBusName() + "]");
+        String type    = prompt("New Type        [" + bus.getType() + "]");
         String seatsStr = prompt("New Total Seats [" + bus.getTotalSeats() + "]");
         int seats = seatsStr.isEmpty() ? 0 : Integer.parseInt(seatsStr);
-        busService.updateBus(busId, busNo, busName, type.isEmpty() ? null : type.toUpperCase(), seats);
-        printSuccess("Bus updated successfully.");
+        if (busService.updateBus(busId, busNo, busName, type.isEmpty() ? null : type.toUpperCase(), seats))
+            printSuccess("Bus updated.");
+        else printError("Update failed.");
         pause();
     }
 
     private void toggleBusStatus() {
         listBuses();
-        String busId = prompt("Enter Bus ID");
-        if (busService.toggleBusStatus(busId)) printSuccess("Bus status toggled.");
+        String busId = prompt("Enter Bus ID to toggle");
+        if (busService.toggleBusStatus(busId)) printSuccess("Status toggled.");
         else printError("Bus not found.");
         pause();
     }
@@ -135,14 +130,14 @@ public class AdminMenu {
     private void removeBus() {
         listBuses();
         String busId = prompt("Enter Bus ID to remove");
-        if (confirm("Are you sure you want to remove bus " + busId + "?")) {
+        if (confirm("Remove bus " + busId + "? This cannot be undone.")) {
             if (busService.removeBus(busId)) printSuccess("Bus removed.");
-            else printError("Bus not found.");
+            else printError("Failed (check if bus has existing bookings).");
         }
         pause();
     }
 
-    // ===================== ROUTE MANAGEMENT =====================
+    // ===================== ROUTES =====================
     private void manageRoutes() {
         while (true) {
             printHeader("ROUTE MANAGEMENT");
@@ -153,7 +148,6 @@ public class AdminMenu {
             printMenuItem(5, "Remove Route");
             printMenuItem(0, "Back");
             printDivider();
-
             switch (prompt("Select option")) {
                 case "1" -> listRoutes();
                 case "2" -> addRoute();
@@ -161,20 +155,20 @@ public class AdminMenu {
                 case "4" -> addStopToRoute();
                 case "5" -> removeRoute();
                 case "0" -> { return; }
-                default -> printError("Invalid option.");
+                default  -> printError("Invalid option.");
             }
         }
     }
 
     private void listRoutes() {
         printSection("ALL ROUTES");
-        Collection<Route> routes = busService.getAllRoutes();
+        List<Route> routes = busService.getAllRoutes();
         if (routes.isEmpty()) { printWarning("No routes found."); pause(); return; }
-        System.out.printf("  %-6s %-15s %-15s %-6s %-7s %-7s %-8s %-6s%n",
-                "ID", "Source", "Dest", "BusID", "Dep", "Arr", "Price", "Stops");
+        System.out.printf("  %-6s %-14s %-14s %-6s %-7s %-7s %8s  %s%n",
+                "ID", "Source", "Dest", "Bus", "Dep", "Arr", "Price", "Stops");
         printDivider();
         for (Route r : routes) {
-            System.out.printf("  %-6s %-15s %-15s %-6s %-7s %-7s Rs.%-5.0f %-6d%n",
+            System.out.printf("  %-6s %-14s %-14s %-6s %-7s %-7s  Rs.%-5.0f %d%n",
                     r.getRouteId(), r.getSource(), r.getDestination(), r.getBusId(),
                     r.getDepartureTime(), r.getArrivalTime(), r.getBasePrice(), r.getStopIds().size());
         }
@@ -187,13 +181,26 @@ public class AdminMenu {
         String busId = prompt("Bus ID");
         if (busService.getBusById(busId) == null) { printError("Bus not found."); pause(); return; }
         String source = prompt("Source City");
-        String dest = prompt("Destination City");
-        String dep = prompt("Departure Time (e.g., 07:00)");
-        String arr = prompt("Arrival Time (e.g., 12:00)");
-        double price = promptDouble("Base Price (Rs.)");
-        Route route = busService.addRoute(source, dest, busId, dep, arr, price);
+        String dest   = prompt("Destination City");
+        String dep    = prompt("Departure Time (HH:MM)");
+        String arr    = prompt("Arrival Time (HH:MM)");
+        double price  = promptDouble("Base Price (Rs.)");
+        Route route   = busService.addRoute(source, dest, busId, dep, arr, price);
         printSuccess("Route added: " + route.getRouteId());
+        if (confirm("Add stops to this route now?")) {
+            addStopsLoop(route.getRouteId());
+        }
         pause();
+    }
+
+    private void addStopsLoop(String routeId) {
+        while (true) {
+            listStops();
+            String stopId = prompt("Enter Stop ID to add (or 0 to finish)");
+            if (stopId.equals("0")) break;
+            if (busService.addStopToRoute(routeId, stopId)) printSuccess("Stop added.");
+            else printError("Stop not found.");
+        }
     }
 
     private void updateRoute() {
@@ -201,80 +208,77 @@ public class AdminMenu {
         String routeId = prompt("Enter Route ID to update");
         Route route = busService.getRouteById(routeId);
         if (route == null) { printError("Route not found."); pause(); return; }
-        System.out.println(BLUE + "Current: " + route + RESET);
-        System.out.println("(Press Enter to keep current value)");
-        String source = prompt("Source [" + route.getSource() + "]");
-        String dest = prompt("Destination [" + route.getDestination() + "]");
-        String busId = prompt("Bus ID [" + route.getBusId() + "]");
-        String dep = prompt("Departure [" + route.getDepartureTime() + "]");
-        String arr = prompt("Arrival [" + route.getArrivalTime() + "]");
-        String priceStr = prompt("Price [" + route.getBasePrice() + "]");
-        double price = priceStr.isEmpty() ? 0 : Double.parseDouble(priceStr);
-        busService.updateRoute(routeId, source, dest, busId, dep, arr, price);
-        printSuccess("Route updated.");
+        System.out.println("  (Leave blank to keep current value)");
+        String source  = prompt("New Source      [" + route.getSource() + "]");
+        String dest    = prompt("New Destination [" + route.getDestination() + "]");
+        String busId   = prompt("New Bus ID      [" + route.getBusId() + "]");
+        String dep     = prompt("New Departure   [" + route.getDepartureTime() + "]");
+        String arr     = prompt("New Arrival     [" + route.getArrivalTime() + "]");
+        String prStr   = prompt("New Price       [" + route.getBasePrice() + "]");
+        double price   = prStr.isEmpty() ? 0 : Double.parseDouble(prStr);
+        if (busService.updateRoute(routeId, source, dest, busId, dep, arr, price))
+            printSuccess("Route updated.");
+        else printError("Update failed.");
         pause();
     }
 
     private void addStopToRoute() {
         listRoutes();
-        String routeId = prompt("Enter Route ID");
+        String routeId = prompt("Route ID");
         listStops();
-        String stopId = prompt("Enter Stop ID to add");
-        if (busService.addStopToRoute(routeId, stopId)) printSuccess("Stop added to route.");
-        else printError("Route not found.");
+        String stopId = prompt("Stop ID to add");
+        if (busService.addStopToRoute(routeId, stopId)) printSuccess("Stop added.");
+        else printError("Failed.");
         pause();
     }
 
     private void removeRoute() {
         listRoutes();
-        String routeId = prompt("Enter Route ID to remove");
+        String routeId = prompt("Route ID to remove");
         if (confirm("Remove route " + routeId + "?")) {
             if (busService.removeRoute(routeId)) printSuccess("Route removed.");
-            else printError("Route not found.");
+            else printError("Failed (may have existing bookings).");
         }
         pause();
     }
 
-    // ===================== STOP MANAGEMENT =====================
+    // ===================== STOPS =====================
     private void manageStops() {
         while (true) {
-            printHeader("STOP MANAGEMENT");
+            printHeader("BUS STOP MANAGEMENT");
             printMenuItem(1, "View All Stops");
             printMenuItem(2, "Add New Stop");
             printMenuItem(3, "Update Stop");
             printMenuItem(0, "Back");
             printDivider();
-
             switch (prompt("Select option")) {
                 case "1" -> listStops();
                 case "2" -> addStop();
                 case "3" -> updateStop();
                 case "0" -> { return; }
-                default -> printError("Invalid option.");
+                default  -> printError("Invalid option.");
             }
         }
     }
 
     private void listStops() {
-        printSection("ALL STOPS");
-        Collection<Stop> stops = busService.getAllStops();
+        printSection("ALL BUS STOPS");
+        List<Stop> stops = busService.getAllStops();
         if (stops.isEmpty()) { printWarning("No stops found."); pause(); return; }
-        System.out.printf("  %-6s %-30s %-15s %-8s %-8s%n",
-                "ID", "Name", "City", "Arrival", "Vendors");
+        System.out.printf("  %-6s %-30s %-16s %-8s%n", "ID", "Stop Name", "City", "Est.Arrival");
         printDivider();
         for (Stop s : stops) {
-            System.out.printf("  %-6s %-30s %-15s %-8s %-8d%n",
-                    s.getStopId(), s.getStopName(), s.getCity(),
-                    s.getArrivalTime(), s.getVendorIds().size());
+            System.out.printf("  %-6s %-30s %-16s %-8s%n",
+                    s.getStopId(), s.getStopName(), s.getCity(), s.getArrivalTime());
         }
         pause();
     }
 
     private void addStop() {
         printSection("ADD NEW STOP");
-        String name = prompt("Stop Name");
-        String city = prompt("City");
-        String arrival = prompt("Scheduled Arrival Time (e.g., 09:30)");
+        String name    = prompt("Stop Name");
+        String city    = prompt("City");
+        String arrival = prompt("Scheduled Arrival Time (HH:MM)");
         Stop stop = busService.addStop(name, city, arrival);
         printSuccess("Stop added: " + stop.getStopId() + " - " + stop.getStopName());
         pause();
@@ -282,18 +286,19 @@ public class AdminMenu {
 
     private void updateStop() {
         listStops();
-        String stopId = prompt("Enter Stop ID to update");
+        String stopId = prompt("Stop ID to update");
         Stop stop = busService.getStopById(stopId);
         if (stop == null) { printError("Stop not found."); pause(); return; }
-        String name = prompt("New Name [" + stop.getStopName() + "]");
-        String city = prompt("New City [" + stop.getCity() + "]");
+        System.out.println("  (Leave blank to keep current value)");
+        String name    = prompt("New Name    [" + stop.getStopName() + "]");
+        String city    = prompt("New City    [" + stop.getCity() + "]");
         String arrival = prompt("New Arrival [" + stop.getArrivalTime() + "]");
-        busService.updateStop(stopId, name, city, arrival);
-        printSuccess("Stop updated.");
+        if (busService.updateStop(stopId, name, city, arrival)) printSuccess("Stop updated.");
+        else printError("Update failed.");
         pause();
     }
 
-    // ===================== VENDOR MANAGEMENT =====================
+    // ===================== VENDORS =====================
     private void manageVendors() {
         while (true) {
             printHeader("FOOD VENDOR MANAGEMENT");
@@ -304,7 +309,6 @@ public class AdminMenu {
             printMenuItem(5, "Manage Menu Items");
             printMenuItem(0, "Back");
             printDivider();
-
             switch (prompt("Select option")) {
                 case "1" -> listVendors();
                 case "2" -> addVendor();
@@ -312,22 +316,22 @@ public class AdminMenu {
                 case "4" -> toggleVendorStatus();
                 case "5" -> manageMenu();
                 case "0" -> { return; }
-                default -> printError("Invalid option.");
+                default  -> printError("Invalid option.");
             }
         }
     }
 
     private void listVendors() {
         printSection("ALL FOOD VENDORS");
-        Collection<FoodVendor> vendors = foodService.getAllVendors();
+        List<FoodVendor> vendors = foodService.getAllVendors();
         if (vendors.isEmpty()) { printWarning("No vendors found."); pause(); return; }
-        System.out.printf("  %-6s %-25s %-6s %-20s %-6s %-6s%n",
-                "ID", "Name", "Stop", "Cuisine", "Items", "Open");
+        System.out.printf("  %-6s %-26s %-6s %-20s %-6s %-6s%n",
+                "ID", "Name", "Stop", "Cuisine", "Items", "Status");
         printDivider();
         for (FoodVendor v : vendors) {
-            System.out.printf("  %-6s %-25s %-6s %-20s %-6d %-6s%n",
+            System.out.printf("  %-6s %-26s %-6s %-20s %-6d %-6s%n",
                     v.getVendorId(), v.getVendorName(), v.getStopId(),
-                    v.getCuisineType(), v.getMenu().size(), v.isOpen() ? "Yes" : "No");
+                    v.getCuisineType(), v.getMenu().size(), v.isOpen() ? "OPEN" : "CLOSED");
         }
         pause();
     }
@@ -337,71 +341,68 @@ public class AdminMenu {
         listStops();
         String stopId = prompt("Stop ID for this vendor");
         if (busService.getStopById(stopId) == null) { printError("Stop not found."); pause(); return; }
-        String name = prompt("Vendor Name");
+        String name    = prompt("Vendor Name");
         String cuisine = prompt("Cuisine Type");
-        FoodVendor vendor = foodService.addVendor(name, stopId, cuisine);
-        if (vendor != null) printSuccess("Vendor added: " + vendor.getVendorId());
-        else printError("Failed to add vendor.");
+        FoodVendor v = foodService.addVendor(name, stopId, cuisine);
+        printSuccess("Vendor added: " + v.getVendorId() + " - " + v.getVendorName());
         pause();
     }
 
     private void updateVendor() {
         listVendors();
-        String vendorId = prompt("Enter Vendor ID to update");
-        FoodVendor vendor = foodService.getVendorById(vendorId);
-        if (vendor == null) { printError("Vendor not found."); pause(); return; }
-        String name = prompt("New Name [" + vendor.getVendorName() + "]");
-        String cuisine = prompt("New Cuisine [" + vendor.getCuisineType() + "]");
-        foodService.updateVendor(vendorId, name, cuisine);
-        printSuccess("Vendor updated.");
+        String vendorId = prompt("Vendor ID to update");
+        FoodVendor v = foodService.getVendorById(vendorId);
+        if (v == null) { printError("Vendor not found."); pause(); return; }
+        System.out.println("  (Leave blank to keep current value)");
+        String name    = prompt("New Name    [" + v.getVendorName() + "]");
+        String cuisine = prompt("New Cuisine [" + v.getCuisineType() + "]");
+        if (foodService.updateVendor(vendorId, name, cuisine)) printSuccess("Vendor updated.");
+        else printError("Update failed.");
         pause();
     }
 
     private void toggleVendorStatus() {
         listVendors();
-        String vendorId = prompt("Enter Vendor ID");
-        if (foodService.toggleVendorStatus(vendorId)) printSuccess("Vendor status toggled.");
+        String vendorId = prompt("Vendor ID to toggle");
+        if (foodService.toggleVendorStatus(vendorId)) printSuccess("Status toggled.");
         else printError("Vendor not found.");
         pause();
     }
 
     private void manageMenu() {
-        printSection("MANAGE MENU");
         listVendors();
-        String vendorId = prompt("Enter Vendor ID");
+        String vendorId = prompt("Vendor ID to manage menu");
         FoodVendor vendor = foodService.getVendorById(vendorId);
         if (vendor == null) { printError("Vendor not found."); pause(); return; }
 
         while (true) {
-            printSection("Menu: " + vendor.getVendorName());
+            printSection("MENU: " + vendor.getVendorName());
             printMenuItem(1, "View Menu");
             printMenuItem(2, "Add Menu Item");
             printMenuItem(3, "Update Menu Item");
             printMenuItem(4, "Toggle Item Availability");
             printMenuItem(0, "Back");
             printDivider();
-
             switch (prompt("Select option")) {
-                case "1" -> printMenu(vendor);
+                case "1" -> printMenuItems(vendor);
                 case "2" -> addMenuItem(vendorId);
                 case "3" -> updateMenuItem(vendorId);
                 case "4" -> toggleItemAvailability(vendorId);
                 case "0" -> { return; }
-                default -> printError("Invalid option.");
+                default  -> printError("Invalid option.");
             }
-            // Refresh vendor object after changes
-            vendor = foodService.getVendorById(vendorId);
+            vendor = foodService.getVendorById(vendorId); // refresh
         }
     }
 
-    private void printMenu(FoodVendor vendor) {
-        System.out.println(YELLOW + "\n  Menu: " + vendor.getVendorName() + " | " + vendor.getCuisineType() + RESET);
+    private void printMenuItems(FoodVendor v) {
+        System.out.println(YELLOW + "\n  " + v.getVendorName() + " | " + v.getCuisineType() + RESET);
         printDivider();
-        if (vendor.getMenu().isEmpty()) { printWarning("Menu is empty."); pause(); return; }
-        System.out.printf("  %-6s %-25s %-12s %-10s %-12s%n", "ID", "Item", "Category", "Price", "Status");
+        if (v.getMenu().isEmpty()) { printWarning("Menu is empty."); pause(); return; }
+        System.out.printf("  %-8s %-26s %-12s %-10s %-12s%n", "ID", "Item", "Category", "Price", "Status");
         printDivider();
-        for (FoodItem item : vendor.getMenu()) {
-            System.out.printf("  %-6s %-25s %-12s Rs.%-7.2f %-12s%n",
+        for (FoodItem item : v.getMenu()) {
+            System.out.printf("  %-8s %-26s %-12s Rs.%-7.2f %-12s%n",
                     item.getItemId(), item.getItemName(), item.getCategory(),
                     item.getPrice(), item.isAvailable() ? "Available" : "Unavailable");
         }
@@ -416,71 +417,72 @@ public class AdminMenu {
         String category = prompt("Category").toUpperCase();
         double price = promptDouble("Price (Rs.)");
         FoodItem item = foodService.addMenuItem(vendorId, name, desc, price, category);
-        if (item != null) printSuccess("Item added: " + item.getItemId() + " - " + item.getItemName());
-        else printError("Failed to add item.");
+        printSuccess("Item added: " + item.getItemId() + " - " + item.getItemName());
         pause();
     }
 
     private void updateMenuItem(String vendorId) {
-        FoodVendor vendor = foodService.getVendorById(vendorId);
-        if (vendor == null || vendor.getMenu().isEmpty()) { printWarning("No items."); pause(); return; }
-        printMenu(vendor);
-        String itemId = prompt("Enter Item ID to update");
-        FoodItem item = vendor.getMenuItemById(itemId);
+        FoodVendor v = foodService.getVendorById(vendorId);
+        if (v == null || v.getMenu().isEmpty()) { printWarning("No items to update."); pause(); return; }
+        printMenuItems(v);
+        String itemId = prompt("Item ID to update");
+        FoodItem item = v.getMenuItemById(itemId);
         if (item == null) { printError("Item not found."); pause(); return; }
-        String name = prompt("New Name [" + item.getItemName() + "]");
-        String desc = prompt("New Description [" + item.getDescription() + "]");
-        String cat = prompt("New Category [" + item.getCategory() + "]");
-        String priceStr = prompt("New Price [" + item.getPrice() + "]");
-        double price = priceStr.isEmpty() ? 0 : Double.parseDouble(priceStr);
-        foodService.updateMenuItem(vendorId, itemId, name, desc, price, cat.isEmpty() ? null : cat.toUpperCase());
-        printSuccess("Item updated.");
+        System.out.println("  (Leave blank to keep current value)");
+        String name  = prompt("New Name [" + item.getItemName() + "]");
+        String desc  = prompt("New Desc [" + item.getDescription() + "]");
+        String cat   = prompt("New Cat  [" + item.getCategory() + "]");
+        String prStr = prompt("New Price[" + item.getPrice() + "]");
+        double price = prStr.isEmpty() ? 0 : Double.parseDouble(prStr);
+        if (foodService.updateMenuItem(itemId, name, desc, price, cat.isEmpty() ? null : cat.toUpperCase()))
+            printSuccess("Item updated.");
+        else printError("Update failed.");
         pause();
     }
 
     private void toggleItemAvailability(String vendorId) {
-        FoodVendor vendor = foodService.getVendorById(vendorId);
-        if (vendor == null || vendor.getMenu().isEmpty()) { printWarning("No items."); pause(); return; }
-        printMenu(vendor);
-        String itemId = prompt("Enter Item ID");
-        if (foodService.toggleItemAvailability(vendorId, itemId)) printSuccess("Item availability toggled.");
+        FoodVendor v = foodService.getVendorById(vendorId);
+        if (v == null || v.getMenu().isEmpty()) { printWarning("No items."); pause(); return; }
+        printMenuItems(v);
+        String itemId = prompt("Item ID to toggle");
+        if (foodService.toggleItemAvailability(itemId)) printSuccess("Availability toggled.");
         else printError("Item not found.");
         pause();
     }
 
-    // ===================== VIEW BOOKINGS =====================
+    // ===================== BOOKINGS =====================
     private void viewAllBookings() {
         printSection("ALL BOOKINGS");
-        Collection<Booking> bookings = bookingService.getAllBookings();
+        List<Booking> bookings = bookingService.getAllBookings();
         if (bookings.isEmpty()) { printWarning("No bookings found."); pause(); return; }
-        System.out.printf("  %-8s %-6s %-7s %-5s %-12s %-10s %-12s %-9s%n",
-                "BookID", "UserID", "Route", "Seat", "Date", "Price", "Food Cost", "Status");
+        System.out.printf("  %-8s %-7s %-7s %4s %-12s %9s %9s %-10s%n",
+                "BookID", "User", "Route", "Seat", "Date", "Ticket", "Food", "Status");
         printDivider();
         for (Booking b : bookings) {
-            System.out.printf("  %-8s %-6s %-7s %-5d %-12s Rs.%-7.2f Rs.%-9.2f %-9s%n",
-                    b.getBookingId(), b.getUserId(), b.getRouteId(),
-                    b.getSeatNumber(), b.getTravelDate(), b.getTicketPrice(),
-                    b.getTotalFoodCost(), b.getStatus());
+            System.out.printf("  %-8s %-7s %-7s %4d %-12s Rs.%-6.0f Rs.%-6.0f %-10s%n",
+                    b.getBookingId(), b.getUserId(), b.getRouteId(), b.getSeatNumber(),
+                    b.getTravelDate(), b.getTicketPrice(), b.getTotalFoodCost(), b.getStatus());
         }
         printDivider();
-
-        String filter = prompt("\nEnter Booking ID for details (or press Enter to go back)");
-        if (!filter.isEmpty()) {
-            Booking b = bookingService.getBookingById(filter);
-            if (b != null) printBookingDetails(b);
+        String id = prompt("Enter Booking ID for full details (or Enter to go back)");
+        if (!id.isEmpty()) {
+            Booking b = bookingService.getBookingById(id);
+            if (b != null) printBookingDetail(b);
             else printError("Booking not found.");
         }
         pause();
     }
 
-    private void printBookingDetails(Booking b) {
+    private void printBookingDetail(Booking b) {
+        Route r = busService.getRouteById(b.getRouteId());
+        Bus bus = busService.getBusById(b.getBusId());
         printDivider();
-        System.out.println(BOLD + "  BOOKING DETAILS" + RESET);
+        System.out.println(BOLD + "  BOOKING DETAIL" + RESET);
         System.out.println("  Booking ID   : " + b.getBookingId());
-        System.out.println("  User ID      : " + b.getUserId());
-        System.out.println("  Route        : " + b.getRouteId());
-        System.out.println("  Bus          : " + b.getBusId());
-        System.out.println("  Seat         : " + b.getSeatNumber());
+        System.out.println("  User         : " + b.getUserId());
+        if (r != null)   System.out.println("  Route        : " + r.getSource() + " -> " + r.getDestination());
+        if (bus != null) System.out.println("  Bus          : " + bus.getBusName() + " (" + bus.getType() + ")");
+        System.out.println("  Seat No.     : " + b.getSeatNumber());
         System.out.println("  Travel Date  : " + b.getTravelDate());
         System.out.println("  Booking Time : " + b.getBookingTime());
         System.out.printf("  Ticket Price : Rs.%.2f%n", b.getTicketPrice());
@@ -490,68 +492,69 @@ public class AdminMenu {
         if (!b.getFoodOrders().isEmpty()) {
             System.out.println(YELLOW + "\n  Food Orders:" + RESET);
             for (FoodOrder fo : b.getFoodOrders()) {
-                System.out.println("  Order: " + fo.getOrderId() + " | Vendor: " + fo.getVendorId() + " | Stop: " + fo.getStopId());
-                for (FoodOrder.OrderItem oi : fo.getItems()) {
-                    System.out.println(oi);
-                }
-                System.out.printf("  Total: Rs.%.2f%n", fo.getTotalCost());
+                FoodVendor v = foodService.getVendorById(fo.getVendorId());
+                System.out.println("  Order: " + fo.getOrderId() +
+                        " | Vendor: " + (v != null ? v.getVendorName() : fo.getVendorId()));
+                for (FoodOrder.OrderItem oi : fo.getItems()) System.out.println(oi);
+                System.out.printf("  Subtotal: Rs.%.2f%n", fo.getTotalCost());
             }
         }
     }
 
-    // ===================== VIEW USERS =====================
+    // ===================== USERS =====================
     private void viewAllUsers() {
-        printSection("ALL USERS");
-        Collection<User> users = userService.getAllUsers();
-        System.out.printf("  %-6s %-15s %-20s %-25s %-12s %-6s %-8s%n",
-                "ID", "Username", "Name", "Email", "Phone", "Role", "Bookings");
+        printSection("ALL REGISTERED USERS");
+        List<User> users = userService.getAllUsers();
+        System.out.printf("  %-7s %-14s %-22s %-25s %-12s %-6s%n",
+                "ID", "Username", "Name", "Email", "Phone", "Role");
         printDivider();
         for (User u : users) {
-            System.out.printf("  %-6s %-15s %-20s %-25s %-12s %-6s %-8d%n",
+            System.out.printf("  %-7s %-14s %-22s %-25s %-12s %-6s%n",
                     u.getUserId(), u.getUsername(), u.getName(), u.getEmail(),
-                    u.getPhone(), u.getRole(), u.getBookingIds().size());
+                    u.getPhone(), u.getRole());
         }
         pause();
     }
 
-    // ===================== REVENUE REPORT =====================
+    // ===================== REVENUE =====================
     private void revenueReport() {
         printHeader("REVENUE REPORT");
-        Collection<Booking> bookings = bookingService.getAllBookings();
-        double totalTicketRev = 0, totalFoodRev = 0;
+        List<Booking> bookings = bookingService.getAllBookings();
+        double totalTicket = 0, totalFood = 0;
         int confirmed = 0, cancelled = 0;
 
+        java.util.Map<String, double[]> routeRev = new java.util.LinkedHashMap<>();
+
         for (Booking b : bookings) {
             if (b.getStatus().equals("CONFIRMED")) {
-                totalTicketRev += b.getTicketPrice();
-                totalFoodRev += b.getTotalFoodCost();
+                totalTicket += b.getTicketPrice();
+                totalFood   += b.getTotalFoodCost();
                 confirmed++;
-            } else {
-                cancelled++;
-            }
+                routeRev.computeIfAbsent(b.getRouteId(), k -> new double[2]);
+                routeRev.get(b.getRouteId())[0] += b.getTicketPrice();
+                routeRev.get(b.getRouteId())[1] += b.getTotalFoodCost();
+            } else { cancelled++; }
         }
 
-        System.out.println(BOLD + "\n  === SUMMARY ===" + RESET);
-        System.out.println("  Total Bookings    : " + bookings.size());
-        System.out.println("  Confirmed         : " + confirmed);
-        System.out.println("  Cancelled         : " + cancelled);
-        System.out.printf("  Ticket Revenue    : Rs.%.2f%n", totalTicketRev);
-        System.out.printf("  Food Revenue      : Rs.%.2f%n", totalFoodRev);
-        System.out.printf("  Total Revenue     : Rs.%.2f%n", (totalTicketRev + totalFoodRev));
+        System.out.println(BOLD + "\n  ===== SUMMARY =====" + RESET);
+        System.out.printf("  Total Bookings   : %d (Confirmed: %d | Cancelled: %d)%n",
+                bookings.size(), confirmed, cancelled);
+        System.out.printf("  Ticket Revenue   : Rs.%.2f%n", totalTicket);
+        System.out.printf("  Food Revenue     : Rs.%.2f%n", totalFood);
+        System.out.printf("  Total Revenue    : Rs.%.2f%n", totalTicket + totalFood);
 
-        // Per-route breakdown
-        printDivider();
-        System.out.println(BOLD + "  ROUTE-WISE REVENUE:" + RESET);
-        java.util.Map<String, Double> routeRev = new java.util.LinkedHashMap<>();
-        for (Booking b : bookings) {
-            if (b.getStatus().equals("CONFIRMED")) {
-                routeRev.merge(b.getRouteId(), b.getTicketPrice() + b.getTotalFoodCost(), Double::sum);
+        if (!routeRev.isEmpty()) {
+            printDivider();
+            System.out.println(BOLD + "  ROUTE-WISE BREAKDOWN:" + RESET);
+            System.out.printf("  %-30s %10s %10s %12s%n", "Route", "Tickets", "Food", "Total");
+            printDivider();
+            for (var entry : routeRev.entrySet()) {
+                Route r = busService.getRouteById(entry.getKey());
+                String label = r != null ? r.getSource() + " -> " + r.getDestination() : entry.getKey();
+                double[] rev = entry.getValue();
+                System.out.printf("  %-30s Rs.%-7.0f Rs.%-7.0f Rs.%.0f%n",
+                        label, rev[0], rev[1], rev[0] + rev[1]);
             }
-        }
-        for (var entry : routeRev.entrySet()) {
-            Route r = busService.getRouteById(entry.getKey());
-            String label = r != null ? r.getSource() + " -> " + r.getDestination() : entry.getKey();
-            System.out.printf("  %-30s : Rs.%.2f%n", label, entry.getValue());
         }
         pause();
     }

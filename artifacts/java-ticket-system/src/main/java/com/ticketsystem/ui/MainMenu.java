@@ -1,23 +1,25 @@
 package com.ticketsystem.ui;
 
-import com.ticketsystem.data.DataStore;
+import com.ticketsystem.db.DatabaseManager;
 import com.ticketsystem.model.User;
 import com.ticketsystem.service.UserService;
 
 import static com.ticketsystem.util.ConsoleUtils.*;
 
 public class MainMenu {
-    private final DataStore dataStore;
+
+    private final DatabaseManager db;
     private final UserService userService;
 
-    public MainMenu() {
-        this.dataStore = new DataStore();
-        this.userService = new UserService(dataStore);
+    public MainMenu(DatabaseManager db) {
+        this.db = db;
+        this.userService = new UserService(db);
     }
 
     public void start() {
         printHeader("BUS TICKET BOOKING SYSTEM");
-        System.out.println(CYAN + "     with Food Delivery at Bus Stops" + RESET);
+        System.out.println(CYAN + "       with Food Delivery at Bus Stops" + RESET);
+        System.out.println(CYAN + "           Powered by MySQL + JDBC" + RESET);
         printDivider();
 
         while (true) {
@@ -26,12 +28,11 @@ public class MainMenu {
             printMenuItem(2, "Register (New User)");
             printMenuItem(0, "Exit");
             printDivider();
-
             switch (prompt("Select option")) {
                 case "1" -> login();
                 case "2" -> register();
                 case "0" -> {
-                    printInfo("Thank you for using Bus Ticket Booking System. Goodbye!");
+                    printInfo("Thank you for using the Bus Ticket Booking System. Goodbye!");
                     System.exit(0);
                 }
                 default -> printError("Invalid option. Please try again.");
@@ -51,12 +52,12 @@ public class MainMenu {
             return;
         }
 
-        printSuccess("Login successful! Welcome, " + user.getName());
+        printSuccess("Welcome back, " + user.getName() + "!");
 
-        if (user.getRole().equals("ADMIN")) {
-            new AdminMenu(dataStore, user).show();
+        if ("ADMIN".equals(user.getRole())) {
+            new AdminMenu(db, user).show();
         } else {
-            new UserMenu(dataStore, user).show();
+            new UserMenu(db, user).show();
         }
     }
 
@@ -66,16 +67,13 @@ public class MainMenu {
         if (username.isEmpty()) { printError("Username cannot be empty."); pause(); return; }
 
         String password = promptPassword("Choose Password");
-        String confirm = promptPassword("Confirm Password");
-        if (!password.equals(confirm)) {
-            printError("Passwords do not match.");
-            pause();
-            return;
-        }
+        if (password.isEmpty()) { printError("Password cannot be empty."); pause(); return; }
+        String confirm  = promptPassword("Confirm Password");
+        if (!password.equals(confirm)) { printError("Passwords do not match."); pause(); return; }
 
-        String name = prompt("Full Name");
+        String name  = prompt("Full Name");
         String email = prompt("Email Address");
-        String phone = prompt("Phone Number");
+        String phone = prompt("Phone Number (10 digits)");
 
         if (name.isEmpty() || email.isEmpty() || phone.isEmpty()) {
             printError("All fields are required.");
@@ -85,9 +83,9 @@ public class MainMenu {
 
         User user = userService.register(username, password, name, email, phone);
         if (user == null) {
-            printError("Username already taken. Please choose a different username.");
+            printError("Username '" + username + "' is already taken. Please choose another.");
         } else {
-            printSuccess("Registration successful! User ID: " + user.getUserId());
+            printSuccess("Registration successful! Your User ID: " + user.getUserId());
             printInfo("You can now login with your credentials.");
         }
         pause();

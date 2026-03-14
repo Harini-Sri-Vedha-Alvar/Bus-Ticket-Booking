@@ -52,14 +52,17 @@ Every package extends `tsconfig.base.json` which sets `composite: true`. The roo
 
 ### `artifacts/java-ticket-system`
 
-A standalone console-based Java application (no framework, no external dependencies).
+A standalone console-based Java application using MySQL + JDBC. Built with Maven.
 
 - **Entry**: `src/main/java/com/ticketsystem/Main.java`
-- **Compile & run**: `bash artifacts/java-ticket-system/run.sh`
-- **Java version**: GraalVM 22.3 (Java 19)
-- **Persistence**: File-based serialization in `artifacts/java-ticket-system/data/`
+- **Build**: `cd artifacts/java-ticket-system && mvn clean package`
+- **Run**: `java -jar artifacts/java-ticket-system/target/bus-ticket-system-1.0.0.jar`
+- **Java version**: Java 17 (compiled with GraalVM 22.3 / Java 19 runtime)
+- **Database**: MySQL via JDBC (mysql-connector-j 8.3.0 bundled in fat JAR)
+- **DB config**: `src/main/resources/db.properties`
+- **VS Code**: Open `artifacts/java-ticket-system/` folder, press F5 (uses Integrated Terminal)
 - Features: User/Admin login, Bus/Route/Stop management, Ticket booking with seat map, Food ordering at stops, Revenue reporting
-- Pre-loaded demo data (buses, routes, stops, vendors, menu items)
+- Pre-loaded demo data via `SeedData.java` (runs on first empty DB)
 
 ## Packages
 
