@@ -48,6 +48,19 @@ Every package extends `tsconfig.base.json` which sets `composite: true`. The roo
 - `pnpm run build` — runs `typecheck` first, then recursively runs `build` in all packages that define it
 - `pnpm run typecheck` — runs `tsc --build --emitDeclarationOnly` using project references
 
+## Java Ticket Booking System
+
+### `artifacts/java-ticket-system`
+
+A standalone console-based Java application (no framework, no external dependencies).
+
+- **Entry**: `src/main/java/com/ticketsystem/Main.java`
+- **Compile & run**: `bash artifacts/java-ticket-system/run.sh`
+- **Java version**: GraalVM 22.3 (Java 19)
+- **Persistence**: File-based serialization in `artifacts/java-ticket-system/data/`
+- Features: User/Admin login, Bus/Route/Stop management, Ticket booking with seat map, Food ordering at stops, Revenue reporting
+- Pre-loaded demo data (buses, routes, stops, vendors, menu items)
+
 ## Packages
 
 ### `artifacts/api-server` (`@workspace/api-server`)
