@@ -13,6 +13,7 @@ public class UserMenu {
     private final FoodService foodService;
     private final BookingService bookingService;
     private final UserService userService;
+    private final PaymentService paymentService;
     private User currentUser;
     private final DatabaseManager db;
 
@@ -22,6 +23,7 @@ public class UserMenu {
         this.foodService = new FoodService(db);
         this.bookingService = new BookingService(db);
         this.userService = new UserService(db);
+        this.paymentService = new PaymentService(db);
         this.currentUser = user;
     }
 
@@ -123,11 +125,20 @@ public class UserMenu {
             return;
         }
 
-        printSuccess("Booking Confirmed!");
-        printTicket(booking, selected, bus);
+        printSuccess("Booking initiated! Booking ID: " + booking.getBookingId());
+        printInfo("Proceeding to payment...");
 
-        if (!selected.getStopIds().isEmpty() && confirm("\nPre-order food at a bus stop?")) {
-            orderFoodForBooking(booking, selected);
+        if (processPayment(booking)) {
+            printSuccess("Payment successful! Booking confirmed.");
+            printTicket(booking, selected, bus);
+
+            if (!selected.getStopIds().isEmpty() && confirm("\nPre-order food at a bus stop?")) {
+                orderFoodForBooking(booking, selected);
+            }
+        } else {
+            printError("Payment failed. Booking cancelled.");
+            // Cancel the pending booking
+            bookingService.cancelBooking(booking.getBookingId(), currentUser.getUserId(), false);
         }
         pause();
     }
@@ -146,6 +157,99 @@ public class UserMenu {
             if (i % 4 == 0) System.out.println();
         }
         if (total % 4 != 0) System.out.println();
+    }
+
+    private boolean processPayment(Booking booking) {
+        printHeader("PAYMENT OPTIONS");
+        printMenuItem(1, "QR Code Payment");
+        printMenuItem(2, "Credit Card");
+        printMenuItem(3, "Debit Card");
+        printMenuItem(0, "Cancel Payment");
+        printDivider();
+
+        String choice = prompt("Select payment method");
+        switch (choice) {
+            case "1" -> {
+                return processQRPayment(booking);
+            }
+            case "2" -> {
+                return processCardPayment(booking, "CREDIT_CARD");
+            }
+            case "3" -> {
+                return processCardPayment(booking, "DEBIT_CARD");
+            }
+            case "0" -> {
+                return false;
+            }
+            default -> {
+                printError("Invalid option.");
+                return false;
+            }
+        }
+    }
+
+    private boolean processQRPayment(Booking booking) {
+        printHeader("QR CODE PAYMENT");
+        Payment payment = paymentService.initiatePayment(booking.getBookingId(), "QR", booking.getTicketPrice());
+
+        System.out.println(YELLOW + "Scan the QR code below with your payment app:" + RESET);
+        System.out.println();
+        System.out.println(paymentService.generateQRCode(payment.getPaymentId(), payment.getAmount()));
+        System.out.println();
+        printInfo("Payment ID: " + payment.getPaymentId());
+        System.out.printf("Amount: Rs.%.2f%n", payment.getAmount());
+
+        if (confirm("Have you completed the payment?")) {
+            String transactionId = paymentService.generateTransactionId();
+            return paymentService.completeQRPayment(payment.getPaymentId(), transactionId);
+        }
+        return false;
+    }
+
+    private boolean processCardPayment(Booking booking, String cardType) {
+        printHeader(cardType.replace("_", " ") + " PAYMENT");
+        Payment payment = paymentService.initiatePayment(booking.getBookingId(), cardType, booking.getTicketPrice());
+
+        String cardNumber = prompt("Enter " + cardType.toLowerCase().replace("_", " ") + " number (16 digits)");
+        if (cardNumber.length() != 16 || !cardNumber.matches("\\d+")) {
+            printError("Invalid card number.");
+            return false;
+        }
+
+        String expiry = prompt("Expiry date (MM/YY)");
+        if (!expiry.matches("\\d{2}/\\d{2}")) {
+            printError("Invalid expiry format. Use MM/YY");
+            return false;
+        }
+
+        String cvv = prompt("CVV (3 digits)");
+        if (cvv.length() != 3 || !cvv.matches("\\d+")) {
+            printError("Invalid CVV.");
+            return false;
+        }
+
+        String cardHolderName = prompt("Card holder name");
+
+        printSection("PAYMENT SUMMARY");
+        System.out.println("Card Type: " + cardType.replace("_", " "));
+        System.out.println("Card Number: ****-****-****-" + cardNumber.substring(12));
+        System.out.println("Card Holder: " + cardHolderName);
+        System.out.printf("Amount: Rs.%.2f%n", payment.getAmount());
+
+        if (!confirm("Confirm payment?")) {
+            return false;
+        }
+
+        // Simulate payment processing
+        printInfo("Processing payment...");
+        try {
+            Thread.sleep(2000); // Simulate processing time
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+
+        String transactionId = paymentService.generateTransactionId();
+        return paymentService.completePayment(payment.getPaymentId(), transactionId, cardNumber, cardHolderName);
     }
 
     private void printTicket(Booking b, Route r, Bus bus) {
@@ -208,6 +312,23 @@ public class UserMenu {
         System.out.printf("  Grand Total  : Rs.%.2f%n", b.getGrandTotal());
         System.out.println("  Status       : " + (b.getStatus().equals("CONFIRMED") ?
                 GREEN + b.getStatus() + RESET : RED + b.getStatus() + RESET));
+
+        // Payment details
+        List<Payment> payments = paymentService.getPaymentsByBookingId(b.getBookingId());
+        if (!payments.isEmpty()) {
+            System.out.println(YELLOW + "\n  Payment Details:" + RESET);
+            for (Payment p : payments) {
+                System.out.println("  Method: " + p.getPaymentMethod());
+                if (p.getCardNumber() != null) {
+                    System.out.println("  Card: " + p.getMaskedCardNumber());
+                }
+                System.out.println("  Transaction: " + p.getTransactionId());
+                System.out.println("  Paid On: " + p.getPaymentTime());
+                System.out.println("  Status: " + (p.getStatus().equals("COMPLETED") ?
+                        GREEN + p.getStatus() + RESET : RED + p.getStatus() + RESET));
+            }
+        }
+
         if (!b.getFoodOrders().isEmpty()) {
             System.out.println(YELLOW + "\n  Food Orders:" + RESET);
             for (FoodOrder fo : b.getFoodOrders()) {

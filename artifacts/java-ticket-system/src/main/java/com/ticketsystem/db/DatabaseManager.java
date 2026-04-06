@@ -67,7 +67,9 @@ public class DatabaseManager {
                     name VARCHAR(100) NOT NULL,
                     email VARCHAR(100),
                     phone VARCHAR(15),
-                    role VARCHAR(10) NOT NULL DEFAULT 'USER'
+                    role VARCHAR(10) NOT NULL DEFAULT 'USER',
+                    otp VARCHAR(6),
+                    is_verified BOOLEAN NOT NULL DEFAULT FALSE
                 )
             """);
 
@@ -183,6 +185,21 @@ public class DatabaseManager {
             """);
 
             stmt.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS payments (
+                    payment_id VARCHAR(10) PRIMARY KEY,
+                    booking_id VARCHAR(10) NOT NULL,
+                    payment_method VARCHAR(20) NOT NULL,
+                    amount DECIMAL(10,2) NOT NULL,
+                    status VARCHAR(15) NOT NULL DEFAULT 'PENDING',
+                    transaction_id VARCHAR(50),
+                    payment_time VARCHAR(20),
+                    card_number VARCHAR(20),
+                    card_holder_name VARCHAR(100),
+                    FOREIGN KEY (booking_id) REFERENCES bookings(booking_id)
+                )
+            """);
+
+            stmt.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS id_counters (
                     counter_name VARCHAR(20) PRIMARY KEY,
                     counter_value INT NOT NULL
@@ -190,14 +207,32 @@ public class DatabaseManager {
             """);
 
             // Ensure counters exist
-            String[] counters = {"user", "bus", "route", "stop", "vendor", "booking", "order", "item"};
-            int[] starts = {1000, 100, 200, 300, 400, 500, 600, 700};
+            String[] counters = {"user", "bus", "route", "stop", "vendor", "booking", "order", "item", "payment"};
+            int[] starts = {1000, 100, 200, 300, 400, 500, 600, 700, 800};
             for (int i = 0; i < counters.length; i++) {
                 stmt.executeUpdate("INSERT IGNORE INTO id_counters VALUES ('" + counters[i] + "', " + starts[i] + ")");
             }
 
+            // Add new columns to existing tables if they don't exist
+            addColumnIfNotExists(stmt, "users", "otp", "VARCHAR(6)");
+            addColumnIfNotExists(stmt, "users", "is_verified", "BOOLEAN NOT NULL DEFAULT FALSE");
+
         } catch (SQLException e) {
             throw new RuntimeException("Schema creation failed: " + e.getMessage(), e);
+        }
+    }
+
+    private static void addColumnIfNotExists(Statement stmt, String tableName, String columnName, String columnDefinition) throws SQLException {
+        try {
+            // Check if column exists
+            ResultSet rs = stmt.executeQuery("SHOW COLUMNS FROM " + tableName + " LIKE '" + columnName + "'");
+            if (!rs.next()) {
+                // Column doesn't exist, add it
+                stmt.executeUpdate("ALTER TABLE " + tableName + " ADD COLUMN " + columnName + " " + columnDefinition);
+            }
+        } catch (SQLException e) {
+            // Table might not exist yet, or other error - ignore for now
+            System.out.println("Note: Could not check/add column " + columnName + ": " + e.getMessage());
         }
     }
 

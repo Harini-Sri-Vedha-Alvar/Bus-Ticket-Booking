@@ -52,6 +52,12 @@ public class MainMenu {
             return;
         }
 
+        if (!user.isVerified()) {
+            printError("Account not verified. Please complete OTP verification during registration.");
+            pause();
+            return;
+        }
+
         printSuccess("Welcome back, " + user.getName() + "!");
 
         if ("ADMIN".equals(user.getRole())) {
@@ -86,7 +92,22 @@ public class MainMenu {
             printError("Username '" + username + "' is already taken. Please choose another.");
         } else {
             printSuccess("Registration successful! Your User ID: " + user.getUserId());
-            printInfo("You can now login with your credentials.");
+            System.out.println();
+            printDivider();
+            System.out.println(YELLOW + BOLD + "  OTP VERIFICATION (Demo Console)" + RESET);
+            System.out.println(CYAN + "  Your OTP: " + BOLD + user.getOtp() + RESET);
+            System.out.println(YELLOW + "  (In production, this would be sent to your email & SMS)" + RESET);
+            printDivider();
+            System.out.println();
+
+            // OTP Verification
+            String enteredOTP = prompt("Enter 6-digit OTP");
+            if (userService.verifyOTP(user.getUserId(), enteredOTP)) {
+                printSuccess("OTP verified! Registration completed.");
+                printInfo("You can now login with your credentials.");
+            } else {
+                printError("Invalid OTP. Please try registering again.");
+            }
         }
         pause();
     }

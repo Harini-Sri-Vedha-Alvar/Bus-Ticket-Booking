@@ -33,13 +33,15 @@ public class UserService {
                          String email, String phone) {
         if (getUserByUsername(username) != null) return null;
         String id = db.nextId("user", "U");
-        String sql = "INSERT INTO users VALUES (?,?,?,?,?,?,'USER')";
+        String otp = generateOTP();
+        String sql = "INSERT INTO users VALUES (?,?,?,?,?,?,?,?,?)";
         try (Connection conn = db.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, id); ps.setString(2, username); ps.setString(3, password);
             ps.setString(4, name); ps.setString(5, email); ps.setString(6, phone);
+            ps.setString(7, "USER"); ps.setString(8, otp); ps.setBoolean(9, false);
             ps.executeUpdate();
-            return new User(id, username, password, name, email, phone, "USER");
+            return new User(id, username, password, name, email, phone, "USER", otp, false);
         } catch (SQLException e) {
             throw new RuntimeException("Registration failed: " + e.getMessage(), e);
         }
@@ -105,6 +107,29 @@ public class UserService {
     private User mapUser(ResultSet rs) throws SQLException {
         return new User(rs.getString("user_id"), rs.getString("username"),
                 rs.getString("password"), rs.getString("name"),
-                rs.getString("email"), rs.getString("phone"), rs.getString("role"));
+                rs.getString("email"), rs.getString("phone"), rs.getString("role"),
+                rs.getString("otp"), rs.getBoolean("is_verified"));
+    }
+
+    public String generateOTP() {
+        return String.format("%06d", (int)(Math.random() * 1000000));
+    }
+
+    public boolean verifyOTP(String userId, String enteredOTP) {
+        User user = getUserById(userId);
+        if (user == null || user.getOtp() == null) return false;
+        if (user.getOtp().equals(enteredOTP)) {
+            // Mark as verified
+            try (Connection conn = db.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(
+                         "UPDATE users SET is_verified=TRUE, otp=NULL WHERE user_id=?")) {
+                ps.setString(1, userId);
+                ps.executeUpdate();
+                return true;
+            } catch (SQLException e) {
+                throw new RuntimeException("OTP verification failed: " + e.getMessage(), e);
+            }
+        }
+        return false;
     }
 }

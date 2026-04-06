@@ -25,23 +25,18 @@ public class BookingService {
 
         String id = db.nextId("booking", "BK");
         String bookingTime = LocalDateTime.now().format(DateTimeFormatter.ofPattern("dd-MM-yyyy HH:mm"));
-        String sql = "INSERT INTO bookings VALUES (?,?,?,?,?,?,?,'CONFIRMED',?)";
+        String sql = "INSERT INTO bookings VALUES (?,?,?,?,?,?,?,'PENDING',?)";
 
         try (Connection conn = db.getConnection()) {
             // Insert booking
             try (PreparedStatement ps = conn.prepareStatement(sql)) {
                 ps.setString(1, id); ps.setString(2, userId); ps.setString(3, routeId);
-                ps.setString(4, busId); ps.setInt(5, seatNumber); ps.setString(6, travelDate);
+                ps.setInt(5, seatNumber); ps.setString(6, travelDate);
                 ps.setDouble(7, price); ps.setString(8, bookingTime);
+                ps.setString(4, busId);
                 ps.executeUpdate();
             }
-            // Decrement available seats
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE buses SET available_seats = available_seats - 1 WHERE bus_id=? AND available_seats > 0")) {
-                ps.setString(1, busId);
-                ps.executeUpdate();
-            }
-            return new Booking(id, userId, routeId, busId, seatNumber, travelDate, price, "CONFIRMED", bookingTime);
+            return new Booking(id, userId, routeId, busId, seatNumber, travelDate, price, "PENDING", bookingTime);
         } catch (SQLException e) { throw new RuntimeException(e.getMessage(), e); }
     }
 
@@ -56,10 +51,13 @@ public class BookingService {
                 ps.setString(1, bookingId);
                 ps.executeUpdate();
             }
-            try (PreparedStatement ps = conn.prepareStatement(
-                    "UPDATE buses SET available_seats = available_seats + 1 WHERE bus_id=?")) {
-                ps.setString(1, b.getBusId());
-                ps.executeUpdate();
+            // Only increment seats back if booking was confirmed (payment completed)
+            if ("CONFIRMED".equals(b.getStatus())) {
+                try (PreparedStatement ps = conn.prepareStatement(
+                        "UPDATE buses SET available_seats = available_seats + 1 WHERE bus_id=?")) {
+                    ps.setString(1, b.getBusId());
+                    ps.executeUpdate();
+                }
             }
             return true;
         } catch (SQLException e) { throw new RuntimeException(e.getMessage(), e); }
