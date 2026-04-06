@@ -10,6 +10,9 @@ node_modules/
 
 # Java
 target/
+*.class
+*.jar
+.vscode/
 
 # Env
 .env
